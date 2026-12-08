@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BMP — Bharat Medicine Pharma | DCR & Field Force</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .btn { background: #1d4ed8; color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; cursor: pointer; }
+    .btn-teal { background: #0f766e; }
+    .btn-ghost { background: #e2e8f0; color: #0f172a; }
+    input, select { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 8px; text-align: left; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState } = React;
+
+    const USERS = [
+      { id: "MR101", name: "Rahul Deshmukh", role: "MR", hq: "Chhatrapati Sambhajinagar" },
+      { id: "MR102", name: "Pooja Kulkarni", role: "MR", hq: "Jalna" },
+      { id: "MR103", name: "Sandeep Jadhav", role: "MR", hq: "Beed" },
+      { id: "MR104", name: "Neha Pawar", role: "MR", hq: "Latur" },
+      { id: "MR105", name: "Vikram Shinde", role: "MR", hq: "Nanded" },
+      { id: "ABM201", name: "Amit Joshi", role: "ABM", hq: "Marathwada North" },
+      { id: "RBM301", name: "Rajeshwari Nair", role: "RBM", hq: "Maharashtra Region" }
+    ];
+
+    const PRODUCTS = [
+      { name: "BMP-Cardio 10", rate: 120 },
+      { name: "BMP-Gest 40", rate: 95 },
+      { name: "BMP-Azithro 500", rate: 150 },
+      { name: "BMP-D3 Plus", rate: 80 },
+      { name: "BMP-Met XL", rate: 110 }
+    ];
+
+    function App() {
+      const [userId, setUserId] = useState("");
+      const [password, setPassword] = useState("");
+      const [currentUser, setCurrentUser] = useState(null);
+      const [error, setError] = useState("");
+      const [calls, setCalls] = useState([
+        { id: 1, mrId: "MR101", mrName: "Rahul Deshmukh", type: "Doctor", target: "Dr. A. Patil (Physician)", workType: "Independent", gps: "19.8762, 75.3433", pobUnits: 10, pobValue: 1200, date: new Date().toISOString().slice(0, 10) }
+      ]);
+      const [doctors, setDoctors] = useState([]);
+      const [chemists, setChemists] = useState([]);
+      const [callType, setCallType] = useState("Doctor");
+      const [targetName, setTargetName] = useState("");
+      const [workType, setWorkType] = useState("Independent");
+      const [gps, setGps] = useState("");
+      const [pobProduct, setPobProduct] = useState(PRODUCTS[0].name);
+      const [pobUnits, setPobUnits] = useState(0);
+      const [mslType, setMslType] = useState("Doctor");
+      const [mslForm, setMslForm] = useState({ name: "", spec: "", mobile: "", email: "", dob: "", doa: "" });
+
+      const login = (id, pw = "123") => {
+        const found = USERS.find(u => u.id.toUpperCase() === id.trim().toUpperCase());
+        if (!found || pw !== "123") {
+          setError("Use IDs MR101–MR105, ABM201, or RBM301 with password 123.");
+          return;
+        }
+        setError("");
+        setCurrentUser(found);
+      };
+
+      const captureGps = () => {
+        if (!navigator.geolocation) {
+          setGps("19.8762, 75.3433 (Fallback GPS)");
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => setGps(`${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`),
+          () => setGps("19.8762, 75.3433 (Permission Fallback)")
+        );
+      };
+
+      const addCall = (e) => {
+        e.preventDefault();
+        if (!targetName.trim()) return;
+        const prod = PRODUCTS.find(p => p.name === pobProduct) || PRODUCTS[0];
+        const units = Number(pobUnits) || 0;
+        const loc = gps || "19.8762, 75.3433 (Auto-tagged)";
+        setCalls(prev => [{
+          id: Date.now(),
+          mrId: currentUser.id,
+          mrName: currentUser.name,
+          type: callType,
+          target: `${targetName.trim()} (${pobProduct})`,
+          workType,
+          gps: loc,
+          pobUnits: units,
+          pobValue: units * prod.rate,
+          date: new Date().toISOString().slice(0, 10)
+        }, ...prev]);
+        setTargetName("");
+        setPobUnits(0);
+        setGps("");
+      };
+
+      const addMsl = (e) => {
+        e.preventDefault();
+        if (!mslForm.name.trim()) return;
+        const entry = { ...mslForm, id: Date.now(), mrId: currentUser.id };
+        if (mslType === "Doctor") {
+          if (doctors.length >= 200) return;
+          setDoctors(prev => [entry, ...prev]);
+        } else {
+          if (chemists.length >= 200) return;
+          setChemists(prev => [entry, ...prev]);
+        }
+        setMslForm({ name: "", spec: "", mobile: "", email: "", dob: "", doa: "" });
+      };
+
+      const downloadExcel = () => {
+        const headers = ["Date", "MR ID", "MR Name", "Call Type", "Details", "Work Type", "GPS", "POB Units", "POB Value (INR)"];
+        const rows = calls.map(c => [c.date, c.mrId, c.mrName, c.type, c.target, c.workType, c.gps, c.pobUnits, c.pobValue]);
+        const csv = "\uFEFF" + [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `BMP_Bharat_Medicine_Pharma_DCR_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      };
+
+      if (!currentUser) {
+        return (
+          <div style={{ maxWidth: 440, margin: "48px auto", padding: 16 }}>
+            <div className="card">
+              <div style={{ height: 5, background: "linear-gradient(90deg,#f97316,#fff,#16a34a)", borderRadius: 4, marginBottom: 12 }} />
+              <h2 style={{ margin: "0 0 4px" }}>BMP — Bharat Medicine Pharma</h2>
+              <p style={{ margin: "0 0 16px", color: "#475569", fontSize: 14 }}>3-Tier DCR, GPS & POB Reporting Login (Password: <b>123</b>)</p>
+              <form onSubmit={(e) => { e.preventDefault(); login(userId, password); }} style={{ display: "grid", gap: 10 }}>
+                <input placeholder="Login ID (e.g. MR101, ABM201, RBM301)" value={userId} onChange={e => setUserId(e.target.value)} />
+                <input type="password" placeholder="Password (123)" value={password} onChange={e => setPassword(e.target.value)} />
+                {error && <div style={{ color: "#dc2626", fontSize: 13 }}>{error}</div>}
+                <button className="btn" type="submit">Sign In</button>
+              </form>
+              <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {USERS.map(u => (
+                  <button key={u.id} className="btn btn-ghost" style={{ fontSize: 12, padding: "5px 9px" }} onClick={() => login(u.id, "123")}>
+                    {u.id} ({u.role})
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      const myCalls = currentUser.role === "MR" ? calls.filter(c => c.mrId === currentUser.id) : calls;
+      const totalUnits = myCalls.reduce((s, c) => s + c.pobUnits, 0);
+      const totalValue = myCalls.reduce((s, c) => s + c.pobValue, 0);
+
+      return (
+        <div style={{ maxWidth: 960, margin: "0 auto", padding: 16 }}>
+          <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+            <div>
+              <b>BMP — Bharat Medicine Pharma</b> · {currentUser.name} ({currentUser.id} · {currentUser.role})
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="btn btn-teal" onClick={downloadExcel}>Download Excel Report</button>
+              <button className="btn btn-ghost" onClick={() => setCurrentUser(null)}>Logout</button>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, marginBottom: 14 }}>
+            <div className="card"><div>Daily Call Target</div><h3>{myCalls.length} / 12 Calls</h3></div>
+            <div className="card"><div>Total POB Units</div><h3>{totalUnits} Units</h3></div>
+            <div className="card"><div>Total POB Value</div><h3>₹{totalValue.toLocaleString("en-IN")}</h3></div>
+            <div className="card"><div>MSL Count</div><h3>Dr: {doctors.length}/200 · Ch: {chemists.length}/200</h3></div>
+          </div>
+
+          <div className="card">
+            <h3>Log DCR Call + Post-Call GPS + POB (Units & Value)</h3>
+            <form onSubmit={addCall} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 8 }}>
+              <select value={callType} onChange={e => setCallType(e.target.value)}>
+                <option value="Doctor">Doctor Call</option>
+                <option value="Chemist">Chemist Visit</option>
+              </select>
+              <input placeholder={callType === "Doctor" ? "Doctor Name & Specialty" : "Chemist Shop Name"} value={targetName} onChange={e => setTargetName(e.target.value)} />
+              <select value={workType} onChange={e => setWorkType(e.target.value)}>
+                <option value="Independent">Independent</option>
+                <option value="Joint with ABM">Joint with ABM</option>
+                <option value="Joint with RBM">Joint with RBM</option>
+              </select>
+              <select value={pobProduct} onChange={e => setPobProduct(e.target.value)}>
+                {PRODUCTS.map(p => <option key={p.name} value={p.name}>{p.name} (₹{p.rate})</option>)}
+              </select>
+              <input type="number" min="0" placeholder="POB Units" value={pobUnits} onChange={e => setPobUnits(e.target.value)} />
+              <button type="button" className="btn btn-ghost" onClick={captureGps}>{gps ? `GPS: ${gps}` : "Capture GPS"}</button>
+              <button type="submit" className="btn">Save Call</button>
+            </form>
+          </div>
+
+          <div className="card">
+            <h3>Add Doctor / Chemist to 200 MSL</h3>
+            <form onSubmit={addMsl} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 8 }}>
+              <select value={mslType} onChange={e => setMslType(e.target.value)}>
+                <option value="Doctor">Doctor (Max 200)</option>
+                <option value="Chemist">Chemist (Max 200)</option>
+              </select>
+              <input placeholder="Name" value={mslForm.name} onChange={e => setMslForm({ ...mslForm, name: e.target.value })} />
+              <input placeholder="Specialty / Area" value={mslForm.spec} onChange={e => setMslForm({ ...mslForm, spec: e.target.value })} />
+              <input placeholder="Mobile" value={mslForm.mobile} onChange={e => setMslForm({ ...mslForm, mobile: e.target.value })} />
+              <input placeholder="Email" value={mslForm.email} onChange={e => setMslForm({ ...mslForm, email: e.target.value })} />
+              <input type="date" title="DOB" value={mslForm.dob} onChange={e => setMslForm({ ...mslForm, dob: e.target.value })} />
+              <input type="date" title="Anniversary" value={mslForm.doa} onChange={e => setMslForm({ ...mslForm, doa: e.target.value })} />
+              <button type="submit" className="btn btn-teal">+ Add to MSL</button>
+            </form>
+          </div>
+
+          <div className="card">
+            <h3>DCR & Joint Work Call Log</h3>
+            <table>
+              <thead>
+                <tr><th>MR</th><th>Type</th><th>Details</th><th>Work</th><th>GPS</th><th>Units</th><th>Value (₹)</th></tr>
+              </thead>
+              <tbody>
+                {myCalls.map(c => (
+                  <tr key={c.id}>
+                    <td>{c.mrName} ({c.mrId})</td>
+                    <td>{c.type}</td>
+                    <td>{c.target}</td>
+                    <td>{c.workType}</td>
+                    <td>{c.gps}</td>
+                    <td>{c.pobUnits}</td>
+                    <td>₹{c.pobValue.toLocaleString("en-IN")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
